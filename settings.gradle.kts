@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DTu"
+rootProject.name = "ruyi-album"
 include(":app")

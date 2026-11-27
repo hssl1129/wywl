@@ -18,17 +18,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: 确认 Android SDK 环境
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          which sdkmanager || true
-          ls "$ANDROID_HOME" 2>/dev/null | head || true
-
       - name: 安装 SDK 平台与构建工具
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          SDKMGR=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          "$SDKMGR" "platforms;android-35" "build-tools;35.0.0" "platform-tools" || echo "SDK 安装跳过（可能已预装）"
+          echo "=== 已安装平台 ==="
+          ls "$ANDROID_HOME/platforms" || true
+          echo "=== 已安装构建工具 ==="
+          ls "$ANDROID_HOME/build-tools" || true
 
       - name: 赋予 gradlew 执行权限
         run: chmod +x ./gradlew
