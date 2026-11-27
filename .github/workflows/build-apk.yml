@@ -18,11 +18,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: 设置 Android SDK
-        uses: android-actions/setup-android@v3
+      - name: 确认 Android SDK 环境
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          which sdkmanager || true
+          ls "$ANDROID_HOME" 2>/dev/null | head || true
 
       - name: 安装 SDK 平台与构建工具
         run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: 赋予 gradlew 执行权限
