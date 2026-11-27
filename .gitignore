@@ -1,0 +1,23 @@
+.gradle/
+build/
+app/build/
+local.properties
+keystore.properties
+keystore/
+*.iml
+.idea/
+.DS_Store
+.kotlin/
+*.apk
+发布/
+
+# iOS
+ios/**/xcuserdata/
+ios/build/
+*.xcresult
+.DS_Store
+
+# 本机预览配置
+.claude/
+ios/Signing.xcconfig
+ios/**/project.xcworkspace/xcuserdata/
