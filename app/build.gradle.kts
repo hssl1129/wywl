@@ -6,22 +6,21 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// 签名信息放在项目根目录的 keystore.properties（不随代码分发）
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
-    namespace = "com.ruyi.album"
+    namespace = "com.ruyi.album2"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.ruyi.album"
+        applicationId = "com.ruyi.album2"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 20
+        versionName = "2.0.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
@@ -38,8 +37,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (keystoreProps.isNotEmpty()) "release" else "debug")
         }
@@ -55,14 +54,7 @@ android {
         buildConfig = true
     }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
-    // 模型文件不压缩，运行时可以直接内存映射
     androidResources { noCompress += "tflite" }
-    testOptions {
-        unitTests.all {
-            it.systemProperty("calibDir", System.getProperty("calibDir") ?: "")
-            it.systemProperty("textTsv", System.getProperty("textTsv") ?: "")
-        }
-    }
 }
 
 dependencies {
@@ -76,23 +68,16 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.7.0")
-    // 离线内置模型版本：荣耀国行机没有 Google 服务也能用
+    // 端侧 AI：人脸检测 + 中文 OCR + 二维码，全部内置模型，无需 Google Play 服务
     implementation("com.google.mlkit:face-detection:16.1.7")
-    // 照片美感评分（NIMA 模型，Apache-2.0）。独立运行时，不依赖 Google 服务
-    implementation("com.google.ai.edge.litert:litert:1.4.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // 充电时在后台分析新照片、每月提醒
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
-    // 视频压缩（4K → 1080p H.265），全在手机上转码
-    implementation("androidx.media3:media3-transformer:1.5.1")
-    implementation("androidx.media3:media3-effect:1.5.1")
-    implementation("androidx.media3:media3-common:1.5.1")
-    implementation("androidx.media3:media3-muxer:1.5.1")
-    implementation("androidx.media3:media3-container:1.5.1")
-    // 截图识字（中文离线模型）、二维码识别：都是内置模型，不需要 Google 服务
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    // 读照片里的拍摄地点
+    // 美感评分（NIMA tflite）
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // 后台增量分析
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // EXIF GPS 读取
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     testImplementation("junit:junit:4.13.2")

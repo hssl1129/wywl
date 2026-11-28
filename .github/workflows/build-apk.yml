@@ -2,7 +2,7 @@ name: 构建如意相册 APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, ruyi-2.0 ]
   workflow_dispatch:
 
 jobs:
@@ -38,11 +38,11 @@ jobs:
       - name: 重命名 APK
         run: |
           mkdir -p artifacts
-          cp app/build/outputs/apk/release/app-release.apk artifacts/如意相册-v1.0.0.apk
+          cp app/build/outputs/apk/release/app-release.apk artifacts/如意相册-v2.0.0.apk
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4
         with:
-          name: ruyi-album-apk
+          name: ruyi-album-v2-apk
           path: artifacts/*.apk
           retention-days: 90
