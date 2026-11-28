@@ -86,6 +86,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // 用户去系统设置里授权后返回，也能自动同步
-        if (hasMediaPermission()) lifecycleScope.launch { vmRef?.sync(this) }
+        if (hasMediaPermission()) lifecycleScope.launch { vmRef?.sync(this@MainActivity) }
     }
 }
