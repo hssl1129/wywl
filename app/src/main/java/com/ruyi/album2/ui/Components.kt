@@ -78,9 +78,9 @@ fun BigAlbumCard(
     title: String,
     count: Int,
     cover: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    subtitle: String? = null
+    subtitle: String? = null,
+    onClick: () -> Unit
 ) {
     Column(modifier.clickable { onClick() }) {
         Box {

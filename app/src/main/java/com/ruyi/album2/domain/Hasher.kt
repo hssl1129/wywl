@@ -10,15 +10,17 @@ import kotlin.math.sqrt
 /** 端侧图像指纹与质量评估：dHash / pHash / MD5 / 清晰度 / 曝光。 */
 object Hasher {
 
-    private fun decode(path: String, target: Int): Bitmap? = try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        val minSide = minOf(bounds.outWidth, bounds.outHeight)
-        if (minSide <= 0) return null
-        val sample = maxOf(1, minSide / target)
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        BitmapFactory.decodeFile(path, opts)
-    } catch (_: Throwable) { null }
+    private fun decode(path: String, target: Int): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            val minSide = minOf(bounds.outWidth, bounds.outHeight)
+            if (minSide <= 0) return null
+            val sample = maxOf(1, minSide / target)
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeFile(path, opts)
+        } catch (_: Throwable) { null }
+    }
 
     private fun gray(b: Bitmap, w: Int, h: Int): IntArray {
         val small = if (b.width == w && b.height == h) b
@@ -73,10 +75,10 @@ object Hasher {
     fun hamming(a: String, b: String): Int {
         if (a.length != 16 || b.length != 16) return 99
         return try {
-            (java.lang.Long.parseUnsignedLong(a.substring(0, 8), 16) xor
-                java.lang.Long.parseUnsignedLong(b.substring(0, 8), 16)).bitCount() +
-            (java.lang.Long.parseUnsignedLong(a.substring(8), 16) xor
-                java.lang.Long.parseUnsignedLong(b.substring(8), 16)).bitCount()
+            java.lang.Long.bitCount(java.lang.Long.parseUnsignedLong(a.substring(0, 8), 16) xor
+                java.lang.Long.parseUnsignedLong(b.substring(0, 8), 16)) +
+            java.lang.Long.bitCount(java.lang.Long.parseUnsignedLong(a.substring(8), 16) xor
+                java.lang.Long.parseUnsignedLong(b.substring(8), 16))
         } catch (_: Exception) { 99 }
     }
 

@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -169,7 +170,7 @@ private fun AlbumsTab(vm: AppViewModel, onSearch: () -> Unit, onDetail: (Detail)
             Box(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.HorizontalGradient(listOf(RuyiRed, RuyiRedDark)))
+                    .background(Brush.horizontalGradient(listOf(RuyiRed, RuyiRedDark)))
                     .clickable { vm.rebuildClean(); onDetail(Detail("clean")) }
                     .padding(16.dp)
             ) {
@@ -208,7 +209,7 @@ private fun AlbumsTab(vm: AppViewModel, onSearch: () -> Unit, onDetail: (Detail)
             item {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    festivals.groupBy { it.tags.split(",").first() }.take(12).forEach { (tag, list) ->
+                    festivals.groupBy { it.tags.split(",").first() }.toList().take(12).forEach { (tag, list) ->
                         Box(Modifier.width(104.dp)) {
                             SmallAlbumCard(tag, list.size, list.first().uri) {
                                 onDetail(Detail("festival", title = tag))
@@ -342,7 +343,7 @@ private fun MineTab(vm: AppViewModel, onDetail: (Detail) -> Unit) {
         item {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Brush.HorizontalGradient(listOf(RuyiRed, RuyiRedDark)))
+                .background(Brush.horizontalGradient(listOf(RuyiRed, RuyiRedDark)))
                 .clickable { vm.rebuildClean(); onDetail(Detail("clean")) }.padding(20.dp)) {
                 Column {
                     Text("清理报告", color = androidx.compose.ui.graphics.Color.White, fontSize = 18.sp,

@@ -11,6 +11,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import com.ruyi.album2.data.FaceCluster
 import com.ruyi.album2.data.MediaItem
 import com.ruyi.album2.data.Store
 import kotlinx.coroutines.Dispatchers
@@ -78,15 +79,15 @@ object Faces {
                 facesFound.forEachIndexed { fi, face ->
                     val (sig, thumb) = signature(ctx, Uri.parse(m.uri), face.boundingBox)
                     if (sig.isBlank()) return@forEachIndexed
-                    var target = clusters.minByOrNull { dist(sig, it.signature) }
-                    if (target == null || dist(sig, target.signature) > 13) {
-                        val id = store.createFace(
-                            name = "人物 ${clusters.size + 1}",
-                            thumbUri = m.uri,
-                            signature = sig
-                        )
-                        target = FaceCluster(id, "人物 ${clusters.size + 1}", m.uri, 0, sig)
-                        clusters += target
+                    val matched = clusters.minByOrNull { dist(sig, it.signature) }
+                    val target: FaceCluster = if (matched != null && dist(sig, matched.signature) <= 13) {
+                        matched
+                    } else {
+                        val name = "人物 ${clusters.size + 1}"
+                        val id = store.createFace(name = name, thumbUri = m.uri, signature = sig)
+                        val created = FaceCluster(id, name, m.uri, 0, sig)
+                        clusters += created
+                        created
                     }
                     store.addMediaFace(m.id, target.id, face.boundingBox.toString())
                 }
