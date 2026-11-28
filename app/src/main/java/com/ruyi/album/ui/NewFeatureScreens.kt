@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.stickyHeader
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HideImage
@@ -112,8 +111,8 @@ private fun BrowseGrid(
 private fun browseViewer(
     items: List<MediaItem>,
     index: Int,
-    onDismiss: () -> Unit,
     onHide: ((Long) -> Unit)? = null,
+    onDismiss: () -> Unit,
 ) {
     Viewer(
         entries = items.map { ViewerEntry(it, Fmt.dateTime(it.timeMs) + " · " + Fmt.bytes(it.size)) },
@@ -143,7 +142,7 @@ fun TimelineScreen(vm: MainViewModel) {
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 lib.timeline.forEach { bucket ->
-                    stickyHeader(key = bucket.title) {
+                    item(key = "head_" + bucket.title) {
                         Text(
                             "${bucket.title}  ·  ${bucket.items.size}",
                             modifier = Modifier.fillMaxWidth().background(ios.bg)
@@ -395,7 +394,9 @@ fun HiddenScreen(vm: MainViewModel) {
             entries = items.map { ViewerEntry(it, Fmt.dateTime(it.timeMs)) },
             start = idx,
             isMarked = { null }, onToggle = {}, onDismiss = { viewer = null },
-            actions = listOf(ViewerAction(Icons.Rounded.Visibility, { "取消隐藏" }) { vm.unhideItems(listOf(it)) }),
+            actions = listOf(ViewerAction(Icons.Rounded.Visibility, { "取消隐藏" }) { id ->
+                items.firstOrNull { it.id == id }?.let { vm.unhideItems(listOf(it)) }
+            }),
         )
     }
 }
