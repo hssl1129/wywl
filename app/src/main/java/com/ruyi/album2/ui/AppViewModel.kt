@@ -1,5 +1,6 @@
 package com.ruyi.album2.ui
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import com.ruyi.album2.RuyiApp
 import com.ruyi.album2.data.Album
 import com.ruyi.album2.data.MediaItem
+import com.ruyi.album2.data.Scanner
 import com.ruyi.album2.domain.Cleaner
 
 class AppViewModel : ViewModel() {
@@ -19,16 +21,48 @@ class AppViewModel : ViewModel() {
     var groups by mutableStateOf<List<com.ruyi.album2.data.DupGroup>>(emptyList()); private set
     var histories by mutableStateOf<List<String>>(emptyList()); private set
 
+    // 扫描状态：用于空页面诊断与手动重试
+    var scanning by mutableStateOf(false); private set
+    var scanMessage by mutableStateOf(""); private set
+    var scanCount by mutableStateOf(0); private set
+
     val visible get() = media.filter { !it.hidden && it.deletedAt == 0L }
     val trashed get() = media.filter { it.deletedAt > 0 }
     val hiddenList get() = media.filter { it.hidden && it.deletedAt == 0L }
 
+    /** 只从本地索引读取，不访问 MediaStore。 */
     fun refresh() {
         media = store.media()
         albums = store.albums()
         faces = store.faces()
         groups = store.dupGroups()
         histories = store.histories()
+    }
+
+    /**
+     * 真正去 MediaStore 扫描并刷新界面。
+     * 权限授予、页面回到前台、用户点「重新扫描」时都会调用。
+     */
+    suspend fun sync(ctx: Context) {
+        if (scanning) return
+        scanning = true
+        scanMessage = "正在扫描照片…"
+        try {
+            Scanner.scanFast(ctx, store)
+            refresh()
+            scanCount = media.size
+            scanMessage = if (scanCount == 0) {
+                "没有扫描到照片，请确认已允许访问全部照片"
+            } else {
+                "已同步 $scanCount 项"
+            }
+        } catch (e: SecurityException) {
+            scanMessage = "没有相册权限，请在系统设置中授予"
+        } catch (e: Exception) {
+            scanMessage = "扫描失败：${e.message ?: "未知错误"}"
+        } finally {
+            scanning = false
+        }
     }
 
     fun toggleFavorite(id: Long) {

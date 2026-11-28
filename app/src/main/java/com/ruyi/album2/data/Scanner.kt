@@ -15,7 +15,9 @@ object Scanner {
         val cr = ctx.contentResolver
         val root = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                    else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
+
+        // 基础列：所有 Android 10+ 设备都必须支持
+        val base = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.DATE_ADDED,
@@ -24,59 +26,81 @@ object Scanner {
             MediaStore.MediaColumns.HEIGHT,
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.MediaColumns.DATA,
-            MediaStore.MediaColumns.IS_FAVORITE,
-            MediaStore.MediaColumns.OWNER_PACKAGE_NAME,
             MediaStore.MediaColumns.DATE_TAKEN,
             if (video) MediaStore.Video.Media.DURATION else MediaStore.MediaColumns.DATE_TAKEN
         )
-        val out = ArrayList<MediaItem>()
-        try {
-            cr.query(root, projection, null, null, MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { c ->
-                val iId = c.getColumnIndex(MediaStore.MediaColumns._ID)
-                val iName = c.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
-                val iDate = c.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
-                val iMod = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
-                val iW = c.getColumnIndex(MediaStore.MediaColumns.WIDTH)
-                val iH = c.getColumnIndex(MediaStore.MediaColumns.HEIGHT)
-                val iSize = c.getColumnIndex(MediaStore.MediaColumns.SIZE)
-                val iRel = c.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
-                val iData = c.getColumnIndex(MediaStore.MediaColumns.DATA)
-                val iFav = c.getColumnIndex(MediaStore.MediaColumns.IS_FAVORITE)
-                val iOwner = c.getColumnIndex(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
-                val iTaken = c.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
-                val iDur = c.getColumnIndex(projection.last())
-                while (c.moveToNext()) {
-                    val id = if (iId >= 0) c.getLong(iId) else continue
-                    val name = if (iName >= 0) c.getString(iName) ?: "" else ""
-                    val rel = if (iRel >= 0) c.getString(iRel) ?: "" else ""
-                    val data = if (iData >= 0) c.getString(iData) ?: "" else ""
-                    val path = data.ifBlank { "storage/emulated/0/$rel/$name" }
-                    val owner = if (iOwner >= 0) try { c.getString(iOwner) } catch (_: Exception) { null } else null
-                    val taken = if (iTaken >= 0) c.getLong(iTaken) / 1000L else 0L
-                    val date = if (taken > 0) taken else if (iDate >= 0) c.getLong(iDate) else 0L
-                    val modified = if (iMod >= 0) c.getLong(iMod) else date
-                    out += MediaItem(
-                        id = id,
-                        uri = root.buildUpon().appendPath(id.toString()).build().toString(),
-                        path = path,
-                        name = name,
-                        type = if (video) 2 else 1,
-                        dateTaken = date,
-                        dateModified = modified,
-                        width = if (iW >= 0) c.getInt(iW) else 0,
-                        height = if (iH >= 0) c.getInt(iH) else 0,
-                        size = if (iSize >= 0) c.getLong(iSize) else 0L,
-                        duration = if (video && iDur >= 0) c.getLong(iDur) else 0L,
-                        source = Classifier.source(rel.ifBlank { path }, owner),
-                        screenshot = Classifier.isScreenshot(rel.ifBlank { path }, name),
-                        favorite = if (iFav >= 0) c.getInt(iFav) == 1 else false,
-                        tags = Classifier.festival(date)
+        // 扩展列：DATA / OWNER_PACKAGE_NAME 在部分厂商 ROM 上会让整条查询失败，
+        // 所以先试完整版，失败或为空再退回基础版。
+        val full = base + arrayOf(
+            MediaStore.MediaColumns.DATA,
+            MediaStore.MediaColumns.IS_FAVORITE,
+            MediaStore.MediaColumns.OWNER_PACKAGE_NAME
+        )
+
+        for (proj in listOf(full, base)) {
+            val out = ArrayList<MediaItem>()
+            try {
+                cr.query(root, proj, null, null,
+                    MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { c ->
+                    val iId = c.getColumnIndex(MediaStore.MediaColumns._ID)
+                    val iName = c.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                    val iDate = c.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                    val iMod = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+                    val iW = c.getColumnIndex(MediaStore.MediaColumns.WIDTH)
+                    val iH = c.getColumnIndex(MediaStore.MediaColumns.HEIGHT)
+                    val iSize = c.getColumnIndex(MediaStore.MediaColumns.SIZE)
+                    val iRel = c.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                    val iData = c.getColumnIndex(MediaStore.MediaColumns.DATA)
+                    val iFav = c.getColumnIndex(MediaStore.MediaColumns.IS_FAVORITE)
+                    val iOwner = c.getColumnIndex(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
+                    val iTaken = c.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
+                    val iDur = c.getColumnIndex(
+                        if (video) MediaStore.Video.Media.DURATION else MediaStore.MediaColumns.DATE_TAKEN
                     )
+                    while (c.moveToNext()) {
+                        val id = if (iId >= 0) c.getLong(iId) else continue
+                        val name = if (iName >= 0) c.getString(iName) ?: "" else ""
+                        val rel = if (iRel >= 0) c.getString(iRel) ?: "" else ""
+                        val data = if (iData >= 0) {
+                            try { c.getString(iData) ?: "" } catch (_: Exception) { "" }
+                        } else ""
+                        // DATA 列被隐藏时用 RELATIVE_PATH 兜底，注意补前导斜杠
+                        val path = data.ifBlank {
+                            if (rel.isNotBlank()) "/storage/emulated/0/$rel/$name" else ""
+                        }
+                        val owner = if (iOwner >= 0) {
+                            try { c.getString(iOwner) } catch (_: Exception) { null }
+                        } else null
+                        val taken = if (iTaken >= 0) c.getLong(iTaken) / 1000L else 0L
+                        val date = if (taken > 0) taken else if (iDate >= 0) c.getLong(iDate) else 0L
+                        val modified = if (iMod >= 0) c.getLong(iMod) else date
+                        out += MediaItem(
+                            id = id,
+                            uri = root.buildUpon().appendPath(id.toString()).build().toString(),
+                            path = path,
+                            name = name,
+                            type = if (video) 2 else 1,
+                            dateTaken = date,
+                            dateModified = modified,
+                            width = if (iW >= 0) c.getInt(iW) else 0,
+                            height = if (iH >= 0) c.getInt(iH) else 0,
+                            size = if (iSize >= 0) c.getLong(iSize) else 0L,
+                            duration = if (video && iDur >= 0) c.getLong(iDur) else 0L,
+                            source = Classifier.source(rel.ifBlank { path }, owner),
+                            screenshot = Classifier.isScreenshot(rel.ifBlank { path }, name),
+                            favorite = if (iFav >= 0) {
+                                try { c.getInt(iFav) == 1 } catch (_: Exception) { false }
+                            } else false,
+                            tags = Classifier.festival(date)
+                        )
+                    }
                 }
+            } catch (_: Throwable) {
+                // 当前 projection 在这台设备上不可用，继续尝试精简版
             }
-        } catch (_: SecurityException) { }
-        return out
+            if (out.isNotEmpty() || proj.contentEquals(base)) return out
+        }
+        return emptyList()
     }
 
     /** 快扫：元数据结构化，不计算指纹。保留用户已设的收藏/隐藏/相册状态。 */

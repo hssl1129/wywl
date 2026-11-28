@@ -38,7 +38,7 @@ jobs:
       - name: 重命名 APK
         run: |
           mkdir -p artifacts
-          cp app/build/outputs/apk/release/app-release.apk artifacts/如意相册-v2.0.0.apk
+          cp app/build/outputs/apk/release/app-release.apk artifacts/如意相册-v2.0.1.apk
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4

@@ -23,7 +23,9 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.PhotoAlbum
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,7 +53,12 @@ import com.ruyi.album2.domain.Classifier
 data class Detail(val kind: String, val id: Long = 0L, val title: String = "")
 
 @Composable
-fun MainScreen(vm: AppViewModel) {
+fun MainScreen(
+    vm: AppViewModel,
+    onRescan: () -> Unit = {},
+    permissionGranted: Boolean = true,
+    onRequestPermission: () -> Unit = {}
+) {
     var tab by remember { mutableIntStateOf(1) }
     var detail by remember { mutableStateOf<Detail?>(null) }
     var searching by remember { mutableStateOf(false) }
@@ -78,8 +85,9 @@ fun MainScreen(vm: AppViewModel) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
-                0 -> PhotosTab(vm, { searching = true }, { detail = it })
-                1 -> AlbumsTab(vm, { searching = true }, { detail = it })
+                0 -> PhotosTab(vm, { searching = true }, { detail = it },
+                    onRescan, permissionGranted, onRequestPermission)
+                1 -> AlbumsTab(vm, { searching = true }, { detail = it }, onRescan)
                 2 -> DiscoverTab(vm, { searching = true }, { detail = it })
                 3 -> MineTab(vm, { detail = it })
             }
@@ -97,19 +105,33 @@ fun MainScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun TopBar(title: String, onSearch: (() -> Unit)? = null) {
+private fun TopBar(
+    title: String,
+    onSearch: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
+        if (onRefresh != null) IconButton(onRefresh) {
+            Icon(Icons.Default.Refresh, "重新扫描照片")
+        }
         if (onSearch != null) IconButton(onSearch) { Icon(Icons.Default.Search, "搜索") }
     }
 }
 
 @Composable
-private fun PhotosTab(vm: AppViewModel, onSearch: () -> Unit, onDetail: (Detail) -> Unit) {
+private fun PhotosTab(
+    vm: AppViewModel,
+    onSearch: () -> Unit,
+    onDetail: (Detail) -> Unit,
+    onRescan: () -> Unit,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit
+) {
     var bucket by remember { mutableStateOf("全部") }
     val buckets = listOf("全部", "今天", "本周", "上月", "更早")
     val all = vm.visible
@@ -119,7 +141,7 @@ private fun PhotosTab(vm: AppViewModel, onSearch: () -> Unit, onDetail: (Detail)
             (bucket == "上月" && Classifier.timeBucket(it.dateTaken) == "上个月") }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar("照片", onSearch)
+        TopBar("照片", onSearch, onRescan)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -129,12 +151,67 @@ private fun PhotosTab(vm: AppViewModel, onSearch: () -> Unit, onDetail: (Detail)
                 FilterChip(selected = bucket == it, onClick = { bucket = it }, label = { Text(it) })
             }
         }
-        MediaGrid(items, onClick = { onDetail(Detail("photo", it.id, it.name)) })
+        if (items.isEmpty()) {
+            EmptyPhotos(vm, permissionGranted, onRescan, onRequestPermission)
+        } else {
+            MediaGrid(items, onClick = { onDetail(Detail("photo", it.id, it.name)) })
+        }
+    }
+}
+
+/** 空索引时的诊断页：告诉用户是没权限还是没扫到，并提供一键重试。 */
+@Composable
+private fun EmptyPhotos(
+    vm: AppViewModel,
+    permissionGranted: Boolean,
+    onRescan: () -> Unit,
+    onRequestPermission: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            Icons.Default.PhotoAlbum, null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            if (!permissionGranted) "需要访问相册的权限"
+            else if (vm.scanning) "正在扫描照片…"
+            else "还没有找到照片",
+            fontSize = 18.sp, fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            vm.scanMessage.ifBlank { "授权后点下方按钮重新扫描" },
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = if (!permissionGranted) onRequestPermission else onRescan,
+            enabled = !vm.scanning
+        ) {
+            Text(
+                if (!permissionGranted) "授予权限"
+                else if (vm.scanning) "扫描中…"
+                else "重新扫描照片"
+            )
+        }
     }
 }
 
 @Composable
-private fun AlbumsTab(vm: AppViewModel, onSearch: () -> Unit, onDetail: (Detail) -> Unit) {
+private fun AlbumsTab(
+    vm: AppViewModel,
+    onSearch: () -> Unit,
+    onDetail: (Detail) -> Unit,
+    onRescan: () -> Unit
+) {
     val v = vm.visible
     val camera = v.filter { it.source == "相机" }
     val videos = v.filter { it.type == 2 }
@@ -145,7 +222,7 @@ private fun AlbumsTab(vm: AppViewModel, onSearch: () -> Unit, onDetail: (Detail)
     val festivals = v.filter { it.tags.isNotBlank() }
 
     LazyColumn(Modifier.fillMaxSize()) {
-        item { TopBar("相册", onSearch) }
+        item { TopBar("相册", onSearch, onRescan) }
 
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

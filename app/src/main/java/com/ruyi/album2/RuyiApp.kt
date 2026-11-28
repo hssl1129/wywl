@@ -30,7 +30,7 @@ class RuyiApp : Application() {
 
         wm.enqueueUniqueWork(
             "ruyi_first_scan",
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<AnalyzerWorker>().build()
         )
 
