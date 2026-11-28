@@ -40,7 +40,7 @@ class Stamp(val modified: Long, val size: Long, val version: Int)
  * 本地缓存：每张照片的分析结果、用户已经确认“保留”的照片、累计清理统计。
  * 分析一次几万张照片要十几分钟，缓存下来以后只分析新照片。
  */
-class AnalysisDb(ctx: Context) : SQLiteOpenHelper(ctx, "analysis.db", null, 6) {
+class AnalysisDb(ctx: Context) : SQLiteOpenHelper(ctx, "analysis.db", null, 7) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -82,6 +82,10 @@ class AnalysisDb(ctx: Context) : SQLiteOpenHelper(ctx, "analysis.db", null, 6) {
                 // v6：字块排布（认聊天记录）
                 db.execSQL("ALTER TABLE ocr ADD COLUMN meta TEXT")
             }
+            if (oldVersion < 7) {
+                // v7：隐藏相册
+                db.execSQL("CREATE TABLE IF NOT EXISTS hidden(id INTEGER PRIMARY KEY, at INTEGER NOT NULL)")
+            }
         }
     }
 
@@ -94,6 +98,7 @@ class AnalysisDb(ctx: Context) : SQLiteOpenHelper(ctx, "analysis.db", null, 6) {
         db.execSQL("CREATE TABLE ocr(id INTEGER PRIMARY KEY, mod INTEGER NOT NULL, ver INTEGER NOT NULL, text TEXT NOT NULL, codes TEXT NOT NULL, meta TEXT)")
         // 压缩过的视频：原视频 → 压缩版，等用户确认后删原视频
         db.execSQL("CREATE TABLE compressed(src INTEGER PRIMARY KEY, out INTEGER NOT NULL, at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS hidden(id INTEGER PRIMARY KEY, at INTEGER NOT NULL)")
     }
 
     fun putCompressed(src: Long, out: Long) {

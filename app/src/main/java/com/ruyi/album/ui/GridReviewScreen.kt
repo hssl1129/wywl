@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -151,6 +152,10 @@ fun GridReviewScreen(vm: MainViewModel, s: GridSession, subtitle: String? = null
             onToggle = { id -> if (id in s.selected) s.selected.remove(id) else s.selected[id] = Unit },
             onDismiss = { viewer = null },
             actions = buildList {
+                // 隐藏到隐藏相册（不删源文件，解锁后可恢复）
+                add(ViewerAction(Icons.Rounded.HideImage, { "隐藏" }) { id ->
+                    vm.library?.byId?.get(id)?.let { vm.hideItems(listOf(it)) }
+                })
                 // 截图都能设为好评：客户、学员夸你的截图没认成聊天记录也能收进“好评”
                 if (s.kind == GridKind.SCREENSHOTS || s.kind == GridKind.DOCS) add(
                     ViewerAction(

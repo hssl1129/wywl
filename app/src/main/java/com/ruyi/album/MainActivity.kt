@@ -77,6 +77,24 @@ import com.ruyi.album.ui.TrashScreen
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
 
+    /** 隐藏相册解锁：用系统锁屏凭据（指纹/人脸/PIN），不自己存密码 */
+    private val hiddenUnlockLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) vm.hiddenUnlocked = true
+    }
+
+    fun requestHiddenUnlock() {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        val intent = km.createConfirmDeviceCredentialIntent("隐藏相册", "验证锁屏密码或生物识别")
+        if (intent != null) {
+            hiddenUnlockLauncher.launch(intent)
+        } else {
+            // 手机没设锁屏密码，直接放行
+            vm.hiddenUnlocked = true
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -204,6 +222,11 @@ private fun AppRoot(vm: MainViewModel) {
         Screen.Recent -> com.ruyi.album.ui.RecentScreen(vm)
         Screen.Docs -> com.ruyi.album.ui.DocsScreen(vm)
         is Screen.Album -> com.ruyi.album.ui.AlbumScreen(vm, s.session)
+        Screen.Timeline -> com.ruyi.album.ui.TimelineScreen(vm)
+        Screen.SourceApps -> com.ruyi.album.ui.SourceAppsScreen(vm)
+        Screen.Places -> com.ruyi.album.ui.PlacesScreen(vm)
+        Screen.Search -> com.ruyi.album.ui.SearchScreen(vm)
+        Screen.Hidden -> com.ruyi.album.ui.HiddenScreen(vm)
     }
 }
 

@@ -30,6 +30,16 @@ sealed interface Screen {
     data object Docs : Screen
     /** 分类相册里的一类（证件、聊天记录、文章与文件……）：平时看，要用时多选 */
     class Album(val session: AlbumSession) : Screen
+    /** 按年月浏览全部照片 */
+    data object Timeline : Screen
+    /** 按来源 APP 归类 */
+    data object SourceApps : Screen
+    /** 按拍摄地点归类 */
+    data object Places : Screen
+    /** 统一搜索 */
+    data object Search : Screen
+    /** 隐藏相册 */
+    data object Hidden : Screen
 }
 
 /**

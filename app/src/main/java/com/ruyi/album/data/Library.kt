@@ -8,6 +8,8 @@ import com.ruyi.album.core.GroupParams
 import com.ruyi.album.core.Grouper
 import com.ruyi.album.core.ImageFeatures
 import com.ruyi.album.core.PhotoInfo
+import com.ruyi.album.core.Place
+import com.ruyi.album.core.Places
 import com.ruyi.album.core.RankedGroup
 import com.ruyi.album.core.Ranker
 import com.ruyi.album.core.Scene
@@ -22,6 +24,11 @@ import com.ruyi.album.core.VideoReason
 import com.ruyi.album.core.VideoRules
 import com.ruyi.album.core.VideoScene
 import com.ruyi.album.core.VideoScenes
+
+/** 时间线里的一个月 */
+class TimeBucket(val title: String, val items: List<MediaItem>) {
+    val cover: MediaItem? get() = items.firstOrNull()
+}
 
 class BadItem(val item: MediaItem, val reasons: List<BadReason>) {
     /** 只有“可能模糊”这种拿不准的，不默认勾选 */
@@ -83,6 +90,10 @@ class Library(
     val appImages: List<MediaItem>,
     val taste: Taste,
     val settings: AppSettings,
+    /** 每张照片的拍摄坐标（只有读过 GPS 的才有） */
+    val locations: Map<Long, Pair<Double, Double>> = emptyMap(),
+    /** 用户手动隐藏的媒体 id */
+    val hiddenIds: Set<Long> = emptySet(),
 ) {
     val imageBytes: Long = images.sumOf { it.size }
     val videoBytes: Long = videos.sumOf { it.size }
@@ -92,6 +103,32 @@ class Library(
     val sceneDeleteBytes: Long = scenes.sumOf { sc -> sc.members.filter { it.id !in sc.highlights }.sumOf { it.size } }
     val compressSaving: Long = compressible.sumOf { it.item.size - it.estimated }
     val videoSceneDeleteBytes: Long = videoScenes.sumOf { sc -> sc.members.filter { it.id !in sc.keep }.sumOf { it.size } }
+
+    /** 未被隐藏的全部媒体（按时间倒序） */
+    val allVisible: List<MediaItem> get() = (images + videos).filterNot { it.id in hiddenIds }
+        .sortedByDescending { it.timeMs }
+
+    /** 隐藏相册里的媒体 */
+    val hiddenItems: List<MediaItem> get() = (images + videos).filter { it.id in hiddenIds }
+        .sortedByDescending { it.timeMs }
+
+    /** 时间线：按「年-月」分组，每组内按时间倒序 */
+    val timeline: List<TimeBucket> get() {
+        val groups = LinkedHashMap<String, MutableList<MediaItem>>()
+        val fmt = java.text.SimpleDateFormat("yyyy年M月", java.util.Locale.CHINA)
+        for (m in allVisible) {
+            val key = fmt.format(java.util.Date(m.timeMs))
+            groups.getOrPut(key) { ArrayList() }.add(m)
+        }
+        return groups.map { (title, list) -> TimeBucket(title, list) }
+    }
+
+    /** 来源 APP 相册：按识别出的来源分组，按数量降序 */
+    val sourceAlbums: List<Pair<String, List<MediaItem>>> get() =
+        allVisible.groupBy { it.source }.toList().sortedByDescending { it.second.size }
+
+    /** 地点相册：GPS 最近邻匹配到省市，按数量降序 */
+    val placeAlbums: List<Place> get() = Places.group(allVisible, locations)
 
     fun oldScreenshots(nowMs: Long = System.currentTimeMillis()): List<MediaItem> {
         val cutoff = nowMs - settings.screenshotDays * 86_400_000L
@@ -152,6 +189,14 @@ object LibraryBuilder {
         val reviewed = db.reviewedIds()
         val texts = db.loadTexts()
         val taste = taste(ctx)
+        val hiddenIds = HiddenStore.load(ctx)
+        // 地点：从分析结果里带出坐标（NaN 表示没读到 GPS）
+        val locations = HashMap<Long, Pair<Double, Double>>()
+        stored.forEach { (id, sf) ->
+            if (!sf.lat.isNaN() && !sf.lng.isNaN() && !sf.lat.isInfinite() && !sf.lng.isInfinite()) {
+                locations[id] = sf.lat to sf.lng
+            }
+        }
 
         val features = HashMap<Long, ImageFeatures>()
         var unanalyzed = 0
@@ -325,6 +370,8 @@ object LibraryBuilder {
             appImages = appImages,
             taste = taste,
             settings = settings,
+            locations = locations,
+            hiddenIds = hiddenIds,
         )
     }
 }

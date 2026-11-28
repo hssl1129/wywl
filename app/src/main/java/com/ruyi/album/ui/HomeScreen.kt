@@ -28,10 +28,15 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -89,6 +94,7 @@ fun HomeScreen(vm: MainViewModel, onRequestFullAccess: () -> Unit) {
     IosPage(
         navBar = {
             IosNavBar("如意相册", showTitle = collapsed, divider = collapsed) {
+                NavIcon(Icons.Rounded.Search, "搜索") { vm.openSearch() }
                 NavIcon(Icons.Outlined.Settings, "设置") { vm.push(Screen.Settings) }
             }
         },
@@ -96,6 +102,11 @@ fun HomeScreen(vm: MainViewModel, onRequestFullAccess: () -> Unit) {
     ) {
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
             item { BrandTitle() }
+
+            // 智能相册：对齐华为相册的卡片组（相机/所有照片/视频/收藏/时间线/来源/地点/隐藏/最近删除）
+            if (lib != null) {
+                item { SmartAlbumsCard(vm, lib) }
+            }
 
             if (vm.crashed) {
                 item {
@@ -302,6 +313,38 @@ private fun BrandTitle() {
         BrandMark(36.dp)
         Spacer(Modifier.width(10.dp))
         Text("如意相册", style = IosType.largeTitle, color = ios.label)
+    }
+}
+
+// ---------- 智能相册（华为式卡片组） ----------
+
+/** 首页顶部的智能相册入口：相机 / 所有照片 / 视频 / 收藏 / 时间线 / 来源 / 地点 / 隐藏 */
+@Composable
+private fun SmartAlbumsCard(vm: MainViewModel, lib: com.ruyi.album.data.Library) {
+    SectionHeader("相册")
+    InsetGroup {
+        val camera = lib.allVisible.filter { it.source == "相机" }
+        val videos = lib.allVisible.filter { it.isVideo }
+        val fav = lib.allVisible.filter { it.favorite }
+        IosRow("相机", subtitle = "拍照拍视频的都在这里", value = Fmt.count(camera.size),
+            icon = Icons.Rounded.PhotoCamera, iconBg = ios.brand, onClick = { vm.openGrid(GridKind.RECENT) })
+        IosRow("所有照片", subtitle = "按时间排好的全部照片", value = Fmt.count(lib.allVisible.size),
+            icon = Icons.Rounded.Collections, iconBg = ios.brand, onClick = { vm.openTimeline() })
+        IosRow("视频", subtitle = "所有视频", value = Fmt.count(videos.size),
+            icon = Icons.Rounded.PlayArrow, iconBg = ios.yellow, onClick = { vm.openGrid(GridKind.VIDEOS) })
+        IosRow("我的收藏", subtitle = "标了收藏的照片", value = Fmt.count(fav.size),
+            icon = Icons.Rounded.Favorite, iconBg = ios.red, onClick = { vm.openGrid(GridKind.AESTHETIC) })
+    }
+    Spacer(Modifier.height(12.dp))
+    InsetGroup {
+        IosRow("时间线", subtitle = "按年月翻看，一整年的记忆",
+            icon = Icons.Rounded.CalendarMonth, iconBg = ios.brand, onClick = { vm.openTimeline() })
+        IosRow("来源相册", subtitle = "微信、QQ、相机……各存各的",
+            icon = Icons.Rounded.Apps, iconBg = ios.brand, onClick = { vm.openSourceApps() })
+        IosRow("地点相册", subtitle = "按拍摄城市自动归类",
+            icon = Icons.Rounded.LocationOn, iconBg = ios.brand, onClick = { vm.openPlaces() })
+        IosRow("隐藏相册", subtitle = "私密照片，解锁后可见", value = if (lib.hiddenIds.isEmpty()) null else Fmt.count(lib.hiddenIds.size),
+            icon = Icons.Rounded.HideImage, iconBg = ios.gray, divider = false, onClick = { vm.openHidden() })
     }
 }
 

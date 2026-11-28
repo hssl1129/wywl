@@ -472,6 +472,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         toast(if (on) "已设为好评 ${ids.size} 张" else "已取消好评 ${ids.size} 张")
     }
 
+    // ---------- 搜索历史 ----------
+
+    private val searchPrefs = application.getSharedPreferences("search", android.content.Context.MODE_PRIVATE)
+
+    /** 最近搜索词 */
+    var histories by mutableStateOf(
+        searchPrefs.getStringSet("words", emptySet()).orEmpty().toList().take(12)
+    )
+        private set
+
+    fun addSearchHistory(word: String) {
+        val w = word.trim()
+        if (w.isEmpty()) return
+        val cur = histories.filterNot { it.equals(w, ignoreCase = true) }.toMutableList()
+        cur.add(0, w)
+        histories = cur.take(12)
+        searchPrefs.edit().putStringSet("words", histories.toSet()).apply()
+    }
+
+    fun clearSearchHistory() {
+        histories = emptyList()
+        searchPrefs.edit().putStringSet("words", emptySet()).apply()
+    }
+
+    // ---------- 隐藏相册 ----------
+
+    /** 隐藏相册是否已解锁（离开页面会重新上锁） */
+    var hiddenUnlocked by mutableStateOf(false)
+
+    /** 隐藏指定照片：写本地索引，不动源文件 */
+    fun hideItems(items: Collection<MediaItem>) {
+        if (items.isEmpty()) return
+        com.ruyi.album.data.HiddenStore.hide(app, items.map { it.id })
+        toast("已隐藏 ${items.size} 项，去「隐藏相册」可以查看")
+        refresh(autoAnalyze = false)
+    }
+
+    fun unhideItems(items: Collection<MediaItem>) {
+        if (items.isEmpty()) return
+        com.ruyi.album.data.HiddenStore.unhide(app, items.map { it.id })
+        toast("已取消隐藏 ${items.size} 项")
+        refresh(autoAnalyze = false)
+    }
+
+    // ---------- 新功能导航 ----------
+
+    fun openTimeline() { if (library != null) push(Screen.Timeline) }
+    fun openSourceApps() { if (library != null) push(Screen.SourceApps) }
+    fun openPlaces() { if (library != null) push(Screen.Places) }
+    fun openSearch() { if (library != null) push(Screen.Search) }
+    fun openHidden() { if (library != null) push(Screen.Hidden) }
+
     // ---------- 拼长图、分享 ----------
 
     var stitching by mutableStateOf(false)
